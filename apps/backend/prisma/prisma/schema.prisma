@@ -1,0 +1,340 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["auth", "catalog", "scrape", "analytic"]
+}
+generator client {
+  provider = "prisma-client-js"
+}
+
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  name      String?
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+
+  sessions      Session[]
+  subscriptions Subscription[]
+  
+  @@schema("auth")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@schema("auth")
+}
+
+model Plan {
+  id        String   @id @default(uuid())
+  name      String
+  price     Float
+  interval  BillingInterval
+  features  Json
+  createdAt DateTime @default(now())
+
+  subscriptions Subscription[]
+
+  @@schema("auth")
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  userId    String
+  planId    String
+  status    SubscriptionStatus
+  startedAt DateTime
+  endsAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+  plan Plan @relation(fields: [planId], references: [id])
+
+  @@schema("auth")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+  ENTERPRISE
+
+  @@schema("auth")
+}
+
+enum BillingInterval {
+  MONTHLY
+  YEARLY
+
+  @@schema("auth")
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+
+  @@schema("auth")
+}
+
+//catalog
+model Product {
+  id         String   @id @default(uuid())
+  name       String
+  brand      String?
+  categoryId String?
+  createdAt  DateTime @default(now())
+
+  category Category? @relation(fields: [categoryId], references: [id])
+  attrs     ProductAttr[]
+  media     ProductMedia[]
+  mappings  ProductMapping[]
+
+  @@schema("catalog")
+}
+
+model Category {
+  id       String @id @default(uuid())
+  name     String
+  parentId String?
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@schema("catalog")
+}
+
+model ProductAttr {
+  id        String @id @default(uuid())
+  productId String
+  key       String
+  value     String
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@schema("catalog")
+}
+
+model ProductMedia {
+  id        String @id @default(uuid())
+  productId String
+  url       String
+  type      MediaType
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@schema("catalog")
+}
+
+model Retailer {
+  id       String @id @default(uuid())
+  name     String
+  website  String
+  region   String
+  currency String
+
+  products RetailerProduct[]
+
+  @@schema("catalog")
+}
+
+model RetailerProduct {
+  id         String @id @default(uuid())
+  retailerId String
+  externalId String
+  title      String
+  url        String
+  sku        String?
+
+  retailer Retailer @relation(fields: [retailerId], references: [id])
+  offers   RetailerOffer[]
+  mapping  ProductMapping?
+
+  @@schema("catalog")
+}
+
+model RetailerOffer {
+  id               String   @id @default(uuid())
+  retailerProductId String
+  price            Float
+  inStock          Boolean
+  scrapedAt        DateTime @default(now())
+
+  retailerProduct RetailerProduct @relation(fields: [retailerProductId], references: [id])
+
+  @@schema("catalog")
+}
+
+model ProductMapping {
+  id                String   @id @default(uuid())
+  productId         String   @unique
+  retailerProductId String   @unique
+  confidence        Float
+  createdAt         DateTime @default(now())
+
+  product         Product         @relation(fields: [productId], references: [id])
+  retailerProduct RetailerProduct @relation(fields: [retailerProductId], references: [id])
+
+  @@schema("catalog")
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+
+  @@schema("catalog")
+}
+
+//scrape
+model ScrapeJob {
+  id         String   @id @default(uuid())
+  retailerId String
+  status     ScrapeStatus
+  scheduledAt DateTime
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  tasks ScrapeTask[]
+
+  @@schema("catalog")
+}
+
+model ScrapeTask {
+  id         String   @id @default(uuid())
+  jobId      String
+  url        String
+  status     ScrapeStatus
+  error      String?
+  startedAt  DateTime?
+  finishedAt DateTime?
+
+  job        ScrapeJob    @relation(fields: [jobId], references: [id])
+  rawPayload RawPayload?
+
+  @@schema("scrape")
+}
+
+model RawPayload {
+  id        String   @id @default(uuid())
+  taskId    String   @unique
+  payload   Json
+  createdAt DateTime @default(now())
+
+  task   ScrapeTask @relation(fields: [taskId], references: [id])
+  parsed ParsedPayload?
+
+  @@schema("scrape")
+}
+
+
+model ParsedPayload {
+  id        String   @id @default(uuid())
+  rawId     String   @unique
+  title     String
+  price     Float
+  inStock   Boolean
+  url       String
+
+  raw RawPayload @relation(fields: [rawId], references: [id])
+
+  @@schema("catalog")
+}
+
+enum ScrapeStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+
+  @@schema("catalog")
+}
+
+//analytic
+model PricePoint {
+  id               String   @id @default(uuid())
+  productId        String
+  retailerProductId String
+  price            Float
+  inStock          Boolean
+  timestamp        DateTime @default(now())
+
+  @@index([productId, timestamp])
+
+  @@schema("analytic")
+}
+
+model AlertRule {
+  id        String   @id @default(uuid())
+  userId    String
+  productId String
+  condition AlertCondition
+  threshold Float
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  events AlertEvent[]
+
+  @@schema("analytic")
+}
+
+model AlertEvent {
+  id        String   @id @default(uuid())
+  ruleId    String
+  price     Float
+  triggeredAt DateTime @default(now())
+
+  rule AlertRule @relation(fields: [ruleId], references: [id])
+
+  @@schema("analytic")
+}
+
+model TrendIndicator {
+  id        String   @id @default(uuid())
+  productId String
+  type      TrendType
+  value     Float
+  period    String   // 7d, 30d, etc
+  createdAt DateTime @default(now())
+
+  @@schema("analytic")
+}
+
+model Forecast {
+  id        String   @id @default(uuid())
+  productId String
+  model     String
+  predicted Float
+  forDate   DateTime
+
+  @@schema("analytic")
+}
+
+enum AlertCondition {
+  PRICE_BELOW
+  PRICE_ABOVE
+  PERCENT_DROP
+
+  @@schema("analytic")
+}
+
+enum TrendType {
+  SMA
+  EMA
+  VOLATILITY
+
+  @@schema("analytic")
+}
+

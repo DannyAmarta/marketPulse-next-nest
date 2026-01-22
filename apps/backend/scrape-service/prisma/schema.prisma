@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model ScrapeJob {
+  id         String   @id @default(uuid())
+  retailerId String
+  status     ScrapeStatus
+  scheduledAt DateTime
+  startedAt   DateTime?
+  finishedAt  DateTime?
+
+  tasks ScrapeTask[]
+}
+
+model ScrapeTask {
+  id        String   @id @default(uuid())
+  jobId     String
+  url       String
+  status    ScrapeStatus
+  error     String?
+  startedAt DateTime?
+  finishedAt DateTime?
+
+  job        ScrapeJob    @relation(fields: [jobId], references: [id])
+  rawPayload RawPayload?
+}
+
+model RawPayload {
+  id        String   @id @default(uuid())
+  taskId    String   @unique
+  payload   Json
+  createdAt DateTime @default(now())
+
+  task   ScrapeTask @relation(fields: [taskId], references: [id])
+  parsed ParsedPayload?
+}
+
+model ParsedPayload {
+  id        String   @id @default(uuid())
+  rawId     String   @unique
+  title     String
+  price     Float
+  inStock   Boolean
+  url       String
+
+  raw RawPayload @relation(fields: [rawId], references: [id])
+}
+
+enum ScrapeStatus {
+  PENDING
+  RUNNING
+  SUCCESS
+  FAILED
+}
