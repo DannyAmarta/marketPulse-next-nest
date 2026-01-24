@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "pnpm -w run dev:all",
+    "dev": "pnpm -r --parallel dev",
     "build": "pnpm -w run build:all",
     "lint": "pnpm -w run lint:all",
     "dev:all": "pnpm --filter \"./apps/*\" dev",
