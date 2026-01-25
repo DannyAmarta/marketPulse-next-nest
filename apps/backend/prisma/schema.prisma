@@ -213,7 +213,7 @@ model ScrapeJob {
 
   tasks ScrapeTask[]
 
-  @@schema("catalog")
+  @@schema("scrape")
 }
 
 model ScrapeTask {
@@ -254,7 +254,7 @@ model ParsedPayload {
 
   raw RawPayload @relation(fields: [rawId], references: [id])
 
-  @@schema("catalog")
+  @@schema("scrape")
 }
 
 enum ScrapeStatus {
@@ -263,7 +263,7 @@ enum ScrapeStatus {
   SUCCESS
   FAILED
 
-  @@schema("catalog")
+  @@schema("scrape")
 }
 
 //analytic

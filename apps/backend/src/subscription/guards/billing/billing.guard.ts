@@ -29,6 +29,7 @@ export class BillingGuard implements CanActivate {
       throw new ForbiddenException('No active subscription');
     }
 
+    // attach for next guards + controllers
     req.subscription = sub;
     req.plan = sub.plan;
     req.features = sub.plan.features;
