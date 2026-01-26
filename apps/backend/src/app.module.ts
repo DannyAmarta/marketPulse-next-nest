@@ -10,6 +10,10 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { AnalyticModule } from './analytic/analytic.module';
+import { CatalogModule } from './catalog/catalog.module';
+import { ScrapeModule } from './scrape/scrape.module';
+import { MappingModule } from './mapping/mapping.module';
+import { MappingModule } from './mapping/mapping.module';
 
 @Module({
   imports: [
@@ -25,6 +29,9 @@ import { AnalyticModule } from './analytic/analytic.module';
     AuthModule,
     SubscriptionModule,
     AnalyticModule,
+    CatalogModule,
+    ScrapeModule,
+    MappingModule,
   ],
   controllers: [AppController],
   providers: [AppService, HealthResolver],

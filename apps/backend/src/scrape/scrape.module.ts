@@ -1,0 +1,11 @@
+import { Module } from '@nestjs/common';
+import { ScrapeService } from './scrape.service';
+import { ScrapeResolver } from './scrape.resolver';
+import { MappingService } from 'src/mapping/mapping.service';
+import { PriceService } from 'src/analytic/price.service';
+import { AlertEngineService } from 'src/analytic/alert-engine.service';
+
+@Module({
+  providers: [ScrapeResolver, ScrapeService, MappingService, PriceService, AlertEngineService],
+})
+export class ScrapeModule {}
