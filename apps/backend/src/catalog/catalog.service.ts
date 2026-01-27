@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { CreateCatalogInput } from './dto/create-catalog.input';
 import { UpdateCatalogInput } from './dto/update-catalog.input';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { contains } from 'class-validator';
 
 @Injectable()
 export class CatalogService {
@@ -61,4 +62,59 @@ export class CatalogService {
       }
     })
   }
+
+  async searchProduct(params:{
+    q: string;
+    skip?: number;
+    take?: number;
+    categoryId?: string
+  }){
+    const { q, skip = 0, take = 20, categoryId } = params;
+
+    // 🔹 sanitize
+    const query = q.trim();
+
+    if (!query) {
+      return [];
+    }
+
+    // 🔹 base filter
+    const where: any = {
+      OR: [
+        {
+          name: {
+            contains: query,
+            mode: 'insensitive',
+          },
+        },
+        {
+          brand: {
+            contains: query,
+            mode: 'insensitive',
+          },
+        },
+      ],
+    };
+
+    // optional category filter
+    if (categoryId) {
+      where.categoryId = categoryId;
+    }
+
+    // 🔹 fetch products
+    const products = await this.prisma.product.findMany({
+      where,
+      skip,
+      take: Math.min(take, 50), // HARD LIMIT (VERY IMPORTANT)
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        category: true,
+      },
+    });
+
+    return products;
+  }
+
 }

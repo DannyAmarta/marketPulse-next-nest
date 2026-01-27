@@ -21,4 +21,20 @@ export class CatalogResolver {
   async getProduct(@Args('id') id: string){
     return this.catalogService.getProduct(id);
   }
+
+  @Query(()=>[Product])
+  async searchProducts(
+    @Args('q') q: string,
+    @Args('skip', {nullable: true}) skip?: number, 
+    @Args('take', {nullable: true}) take?: number, 
+    @Args('categoryId', {nullable: true}) categoryId?: string, 
+  ){
+    return await this.catalogService.searchProduct({
+      q,
+      skip,
+      take,
+      categoryId
+    });
+  }
+  
 }

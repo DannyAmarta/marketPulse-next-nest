@@ -1,8 +1,7 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
-import { CreateAlertInput } from './dto/create-alert.input';
-import { UpdateAnalyticInput } from './dto/update-analytic.input';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionService } from 'src/subscription/subscription.service';
+import { CreateAlertInput } from '../dto/create-alert.input';
 
 @Injectable()
 export class AnalyticService {

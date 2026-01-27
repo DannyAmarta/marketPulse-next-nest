@@ -48,13 +48,17 @@ export class MappingService {
     }
 
     private async pickBestMatch(title: string, products: any[]){
-        const normTitle = this.normalize;
+        const normTitle = await this.normalize(title);
 
-        let best = null;
+        let best: {
+            product: { id: string; name: string };
+            confidence: number;
+        } | null = null;
+
         for (const product of products){
-            const normName = this.normalize(product.name);
+            const normName = await this.normalize(product.name);
 
-           const score = this.similarity(normTitle, normName);
+           const score = await this.similarity(normTitle, normName);
 
             if (!best || score > best.confidence) {
                 best = {
@@ -88,7 +92,7 @@ export class MappingService {
         }
 
         // 3. score candidates
-        const best = this.pickBestMatch(parsed.title, candidates);
+        const best = await this.pickBestMatch(parsed.title, candidates);
 
         if (!best || best.confidence < 0.6) {
         // low confidence → do NOT auto map
@@ -96,7 +100,7 @@ export class MappingService {
         }
 
         // 4. create mapping
-        return this.prisma.productMapping.create({
+        return await this.prisma.productMapping.create({
         data: {
             productId: best.product.id,
             retailerProductId,
@@ -125,4 +129,19 @@ export class MappingService {
         })
     }
 
+    async listUnmapped(limit = 50){
+        return await this.prisma.retailerProduct.findMany({
+            where:{
+                mapping: null
+            },
+            include:{
+                retailer: true,
+                offers:{
+                    orderby:{scrapedAt: 'desc'},
+                    take: 1
+                }
+            },
+            take: limit
+        })
+    }
 }

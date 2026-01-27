@@ -106,6 +106,9 @@ model Product {
   media     ProductMedia[]
   mappings  ProductMapping[]
 
+  @@index([name])
+  @@index([brand])
+  @@index([categoryId])
   @@schema("catalog")
 }
 
@@ -167,6 +170,7 @@ model RetailerProduct {
   offers   RetailerOffer[]
   mapping  ProductMapping?
 
+  @@unique([retailerId, externalId])
   @@schema("catalog")
 }
 
@@ -275,8 +279,8 @@ model PricePoint {
   inStock          Boolean
   timestamp        DateTime @default(now())
 
+  @@unique([productId, retailerProductId, timestamp])
   @@index([productId, timestamp])
-
   @@schema("analytic")
 }
 
@@ -301,7 +305,8 @@ model AlertEvent {
   triggeredAt DateTime @default(now())
 
   rule AlertRule @relation(fields: [ruleId], references: [id])
-
+  
+  @@index([ruleId, triggeredAt])
   @@schema("analytic")
 }
 
@@ -313,6 +318,7 @@ model TrendIndicator {
   period    String   // 7d, 30d, etc
   createdAt DateTime @default(now())
 
+  @@index([productId, type, period])
   @@schema("analytic")
 }
 
@@ -323,6 +329,18 @@ model Forecast {
   predicted Float
   forDate   DateTime
 
+  @@schema("analytic")
+}
+
+model ProductLatestPrice {
+  id                String   @id @default(uuid())
+  productId         String   @unique
+  retailerProductId String
+  price             Float
+  inStock           Boolean
+  updatedAt         DateTime
+
+  @@index([price])
   @@schema("analytic")
 }
 

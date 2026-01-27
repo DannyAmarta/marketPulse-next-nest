@@ -1,11 +1,10 @@
 import { Resolver, Query, Mutation, Args, Int } from '@nestjs/graphql';
-import { AnalyticService } from './analytic.service';
-import { Alert } from './entities/alert.entity';
-import { CreateAlertInput } from './dto/create-alert.input';
-import { UpdateAnalyticInput } from './dto/update-analytic.input';
 import { AuthGuard } from '@nestjs/passport';
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
 import { UseGuards } from '@nestjs/common';
+import { Alert } from '../entities/alert.entity';
+import { AnalyticService } from '../services/analytic.service';
+import { CreateAlertInput } from '../dto/create-alert.input';
 
 
 @Resolver(() => Alert)

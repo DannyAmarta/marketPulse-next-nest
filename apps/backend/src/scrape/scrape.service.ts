@@ -3,8 +3,8 @@ import { CreateScrapeInput } from './dto/create-scrape.input';
 import { UpdateScrapeInput } from './dto/update-scrape.input';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { MappingService } from 'src/mapping/mapping.service';
-import { PriceService } from '../analytic/price.service';
-import { AlertEngineService } from 'src/analytic/alert-engine.service';
+import { PriceService } from '../analytic/services/price.service';
+import { AlertEngineService } from 'src/analytic/services/alert-engine.service';
 import { logError, logInfo } from 'src/common/logger';
 
 @Injectable()
@@ -81,31 +81,31 @@ export class ScrapeService {
     })
   }
   
-  private async ensureRetailerProduct(
-    retailerId: string,
-    externalId: string,
-    title: string,
-    url: string,
-    sku?: string
-  ){
-    let rp = await this.prisma.retailerProduct.findFirst({
-      where:{
-        retailerId,
-        externalId
-      }
-    })
+  private async ensureRetailerProduct(params: {
+    retailerId: string;
+    externalId: string;
+    title: string;
+    url: string;
+  }) {
+    // try find existing
+    const existing = await this.prisma.retailerProduct.findFirst({
+      where: {
+        retailerId: params.retailerId,
+        externalId: params.externalId,
+      },
+    });
 
-    if(rp) return rp;
+    if (existing) return existing;
 
+    // create new retailer product
     return this.prisma.retailerProduct.create({
-      data:{
-        retailerId,
-        externalId,
-        title,
-        url,
-        sku
-      }
-    })
+      data: {
+        retailerId: params.retailerId,
+        externalId: params.externalId,
+        title: params.title,
+        url: params.url,
+      },
+    });
   }
 
   async processParsedResult(
@@ -128,13 +128,19 @@ export class ScrapeService {
         externalId,
         title,
         url,
-        sku,
       });
+
+      //ambil dari raww idnya(beda sama task.id)
+      const raw = await this.prisma.rawPayload.findUnique({
+        where: { taskId },
+      });
+
+      if (!raw) throw new Error('Raw payload missing');
 
       // 3️⃣ save parsed payload
       const parsed = await this.prisma.parsedPayload.create({
         data: {
-          rawId: taskId, // or raw.id if you track raw separately
+          rawId: raw.id, // or raw.id if you track raw separately
           title,
           price,
           inStock,
@@ -166,7 +172,7 @@ export class ScrapeService {
         });
 
         await this.finishTask(taskId, true);
-        return await { mapped: false };
+        return { mapped: false };
       }
 
       logInfo('MAPPING', 'Mapped successfully', {
@@ -181,7 +187,7 @@ export class ScrapeService {
         retailerProductId: retailerProduct.id,
         price,
         inStock,
-      });
+    });
 
       logInfo('PRICE', 'Price ingested', {
         productId: mapping.productId,
@@ -194,7 +200,7 @@ export class ScrapeService {
       // 7️⃣ FINISH TASK SUCCESS
       await this.finishTask(taskId, true);
 
-      return await{
+      return{
         mapped: true,
         productId: mapping.productId,
         pricePointId: pricePoint.id,
@@ -209,7 +215,7 @@ export class ScrapeService {
       await this.finishTask(taskId, false, err.message);
 
       // IMPORTANT: do NOT throw — worker continues
-      return await {
+      return {
         mapped: false,
         error: err.message,
       };

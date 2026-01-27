@@ -13,6 +13,7 @@ import { AnalyticModule } from './analytic/analytic.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { ScrapeModule } from './scrape/scrape.module';
 import { MappingModule } from './mapping/mapping.module';
+import { PriceModule } from './price/price.module';
 import { MappingModule } from './mapping/mapping.module';
 
 @Module({
@@ -32,6 +33,7 @@ import { MappingModule } from './mapping/mapping.module';
     CatalogModule,
     ScrapeModule,
     MappingModule,
+    PriceModule,
   ],
   controllers: [AppController],
   providers: [AppService, HealthResolver],

@@ -3,33 +3,28 @@ import { MappingService } from './mapping.service';
 import { Mapping } from './entities/mapping.entity';
 import { CreateMappingInput } from './dto/create-mapping.input';
 import { UpdateMappingInput } from './dto/update-mapping.input';
+import { AuthGuard } from '@nestjs/passport';
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator';
+import { UseGuards } from '@nestjs/common';
 
 @Resolver(() => Mapping)
 export class MappingResolver {
   constructor(private readonly mappingService: MappingService) {}
 
-  @Mutation(() => Mapping)
-  createMapping(@Args('createMappingInput') createMappingInput: CreateMappingInput) {
-    return this.mappingService.create(createMappingInput);
+  @UseGuards(AuthGuard('jwt'))
+  // @Query(()=>[RetailerProduct])
+  async unmappedRetailerProduct(@CurrentUser() user){
+     // TODO: later restrict to ADMIN role
+    return await this.mappingService.listUnmapped();
   }
 
-  @Query(() => [Mapping], { name: 'mapping' })
-  findAll() {
-    return this.mappingService.findAll();
+  @UseGuards(AuthGuard('jwt'))
+  @Mutation(()=>Boolean)
+  async  manualMap(
+    @Args('productId') productId: string,
+    @Args('retailerProductId') retailerProductId: string    
+  ) {
+    return this.mappingService.manualMap(productId, retailerProductId).then(()=> true);
   }
 
-  @Query(() => Mapping, { name: 'mapping' })
-  findOne(@Args('id', { type: () => Int }) id: number) {
-    return this.mappingService.findOne(id);
-  }
-
-  @Mutation(() => Mapping)
-  updateMapping(@Args('updateMappingInput') updateMappingInput: UpdateMappingInput) {
-    return this.mappingService.update(updateMappingInput.id, updateMappingInput);
-  }
-
-  @Mutation(() => Mapping)
-  removeMapping(@Args('id', { type: () => Int }) id: number) {
-    return this.mappingService.remove(id);
-  }
 }

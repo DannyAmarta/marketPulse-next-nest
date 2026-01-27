@@ -1,15 +1,19 @@
 import { Module } from '@nestjs/common';
-import { AnalyticService } from './analytic.service';
-import { AnalyticResolver } from './analytic.resolver';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SubscriptionService } from 'src/subscription/subscription.service';
+import { AnalyticService } from './services/analytic.service';
+import { TrendService } from './services/trend.service';
+import { PriceService } from './services/price.service';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
+  imports: [ScheduleModule.forRoot()],
   providers: [
-    AnalyticResolver,
-    AnalyticService, 
+    AnalyticService,
     PrismaService, 
-    SubscriptionService
+    SubscriptionService,
+    TrendService,
+    PriceService
   ],
 })
 export class AnalyticModule {}
