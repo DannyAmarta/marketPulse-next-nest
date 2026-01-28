@@ -63,58 +63,106 @@ export class CatalogService {
     })
   }
 
-  async searchProduct(params:{
-    q: string;
-    skip?: number;
-    take?: number;
-    categoryId?: string
+  // async searchProduct(params:{
+  //   q: string;
+  //   skip?: number;
+  //   take?: number;
+  //   categoryId?: string
+  // }){
+  //   const { q, skip = 0, take = 20, categoryId } = params;
+
+  //   // 🔹 sanitize
+  //   const query = q.trim();
+
+  //   if (!query) {
+  //     return [];
+  //   }
+
+  //   // 🔹 base filter
+  //   const where: any = {
+  //     OR: [
+  //       {
+  //         name: {
+  //           contains: query,
+  //           mode: 'insensitive',
+  //         },
+  //       },
+  //       {
+  //         brand: {
+  //           contains: query,
+  //           mode: 'insensitive',
+  //         },
+  //       },
+  //     ],
+  //   };
+
+  //   // optional category filter
+  //   if (categoryId) {
+  //     where.categoryId = categoryId;
+  //   }
+
+  //   // 🔹 fetch products
+  //   const products = await this.prisma.product.findMany({
+  //     where,
+  //     skip,
+  //     take: Math.min(take, 50), // HARD LIMIT (VERY IMPORTANT)
+  //     orderBy: {
+  //       createdAt: 'desc',
+  //     },
+  //     include: {
+  //       category: true,
+  //     },
+  //   });
+
+  //   return products;
+  // }
+
+  async searchProducts({
+    q,
+    categoryId,
+    brand,
+    skip = 0,
+    take = 20
+  }:{
+    q: string,
+    categoryId?: string,
+    brand?: string,
+    skip?: number,
+    take?: number
   }){
-    const { q, skip = 0, take = 20, categoryId } = params;
+    const query = q.trim()
+                   .toLowerCase()
+                   .split(/\s+/)
+                   .map(w => `${w}:*`)
+                   .join(' & ')
 
-    // 🔹 sanitize
-    const query = q.trim();
+    const results = await this.prisma.$queryRawUnsafe<any[]>(`
+      SELECT
+        p.*,
+        ts_rank(p.search_vector, to_tsquery('simple', $1)) AS rank
+      FROM "catalog"."Product" p
+      WHERE p.search_vector @@ to_tsquery('simple', $1)
+      ${categoryId ? `AND p."categoryId" = '${categoryId}'` : ''}
+      ${brand ? `AND lower(p.brand) = lower('${brand}')` : ''}
+      ORDER BY rank DESC, p."createdAt" DESC
+      OFFSET ${skip}
+      LIMIT ${take};
+      `, query);
 
-    if (!query) {
-      return [];
-    }
-
-    // 🔹 base filter
-    const where: any = {
-      OR: [
-        {
-          name: {
-            contains: query,
-            mode: 'insensitive',
+      // fallback (typo / weak match)
+      if(results.length === 0){
+        return await this.prisma.product.findMany({
+          where:{
+            OR:[
+              {name : {contains: q, mode: 'insensitive'}},
+              {brand : {contains: q, mode: 'insensitive'}},
+            ]
           },
-        },
-        {
-          brand: {
-            contains: query,
-            mode: 'insensitive',
-          },
-        },
-      ],
-    };
-
-    // optional category filter
-    if (categoryId) {
-      where.categoryId = categoryId;
-    }
-
-    // 🔹 fetch products
-    const products = await this.prisma.product.findMany({
-      where,
-      skip,
-      take: Math.min(take, 50), // HARD LIMIT (VERY IMPORTANT)
-      orderBy: {
-        createdAt: 'desc',
-      },
-      include: {
-        category: true,
-      },
-    });
-
-    return products;
+          skip,
+          take
+        })
+      }
+      
+      return results;
   }
-
 }

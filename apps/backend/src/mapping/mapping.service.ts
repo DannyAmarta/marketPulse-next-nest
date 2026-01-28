@@ -1,32 +1,46 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { CatalogService } from '../catalog/catalog.service';
 
 @Injectable()
 export class MappingService {
-    constructor(private prisma: PrismaService){}
+    constructor(
+        private prisma: PrismaService,
+        private readonly catalogService: CatalogService
+    ){}
 
     // naive matching first (later replace by search engine)
-    private async findCandidates(title: string){
-        const keywords = title.toLowerCase()
-                              .replace(/[^a-z0-9 ]/g, '')
-                              .split(' ')
-                              .filter(w => w.length > 2);
+    // private async findCandidates(title: string){
+    //     const keywords = title.toLowerCase()
+    //                           .replace(/[^a-z0-9 ]/g, '')
+    //                           .split(' ')
+    //                           .filter(w => w.length > 2);
         
-        if(!keywords.length) return [];
+    //     if(!keywords.length) return [];
         
-        // naive matching first (later replace by search engine)
-        return await this.prisma.product.findMany({
-            where:{
-                OR: keywords.map(k => ({
-                    name:{
-                        contains: k,
-                        mode: 'insensitive'
-                    }
-                }))
-            },
-            take: 10
-        })
+    //     // naive matching first (later replace by search engine)
+    //     return await this.prisma.product.findMany({
+    //         where:{
+    //             OR: keywords.map(k => ({
+    //                 name:{
+    //                     contains: k,
+    //                     mode: 'insensitive'
+    //                 }
+    //             }))
+    //         },
+    //         take: 10
+    //     })
+    // }
+    
+    private async findCandidates(title: string) {
+        const results = await this.catalogService.searchProducts({
+            q: title,
+            take: 10,
+        });
+
+        return results;
     }
+
 
     private async normalize(str: string){
         return str.toLowerCase()

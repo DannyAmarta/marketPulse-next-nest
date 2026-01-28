@@ -25,6 +25,8 @@ model User {
   sessions      Session[]
   subscriptions Subscription[]
   
+  payments       Payment[]
+
   @@schema("auth")
 }
 
@@ -67,6 +69,32 @@ model Subscription {
   plan Plan @relation(fields: [planId], references: [id])
 
   @@index([userId])
+  @@schema("auth")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  userId        String
+  subscriptionId String?
+  stripeSessionId String
+  stripePaymentIntent String?
+  amount        Float
+  currency      String
+  status        PaymentStatus
+  createdAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([stripeSessionId])
+  @@schema("auth")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+
   @@schema("auth")
 }
 

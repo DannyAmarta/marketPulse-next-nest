@@ -86,6 +86,7 @@ export class ScrapeService {
     externalId: string;
     title: string;
     url: string;
+    sku?: string;
   }) {
     // try find existing
     const existing = await this.prisma.retailerProduct.findFirst({
@@ -104,6 +105,7 @@ export class ScrapeService {
         externalId: params.externalId,
         title: params.title,
         url: params.url,
+        sku: params.sku
       },
     });
   }
@@ -128,6 +130,7 @@ export class ScrapeService {
         externalId,
         title,
         url,
+        sku
       });
 
       //ambil dari raww idnya(beda sama task.id)

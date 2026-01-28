@@ -22,19 +22,35 @@ export class CatalogResolver {
     return this.catalogService.getProduct(id);
   }
 
+  // @Query(()=>[Product])
+  // async searchProducts(
+  //   @Args('q') q: string,
+  //   @Args('skip', {nullable: true}) skip?: number, 
+  //   @Args('take', {nullable: true}) take?: number, 
+  //   @Args('categoryId', {nullable: true}) categoryId?: string, 
+  // ){
+  //   return await this.catalogService.searchProduct({
+  //     q,
+  //     skip,
+  //     take,
+  //     categoryId
+  //   });
+  // }
+  
   @Query(()=>[Product])
   async searchProducts(
     @Args('q') q: string,
+    @Args('categoryId', {nullable: true}) categoryId?: string, 
+    @Args('brand', {nullable: true}) brand?: string, 
     @Args('skip', {nullable: true}) skip?: number, 
     @Args('take', {nullable: true}) take?: number, 
-    @Args('categoryId', {nullable: true}) categoryId?: string, 
   ){
-    return await this.catalogService.searchProduct({
+    return await this.catalogService.searchProducts({
       q,
+      categoryId,
+      brand,
       skip,
       take,
-      categoryId
     });
   }
-  
 }
