@@ -55,13 +55,26 @@ export class ScrapeService {
     })
   }
 
-  async saveRaw(taskId: string, payload: any){
-    return await this.prisma.rawPayload.create({
-      data:{
+  // async saveRaw(taskId: string, payload: any){
+  //   return await this.prisma.rawPayload.create({
+  //     data:{
+  //       taskId,
+  //       payload
+  //     }
+  //   })
+  // }
+
+  async saveRaw(taskId: string, payload: any) {
+    return this.prisma.rawPayload.upsert({
+      where: { taskId },
+      update: {
+        payload,
+      },
+      create: {
         taskId,
-        payload
-      }
-    })
+        payload,
+      },
+    });
   }
 
   async saveParsed(rawId: string, parsed:{
@@ -148,6 +161,45 @@ export class ScrapeService {
         url: params.url,
         sku: params.sku,
       },
+    });
+  }
+
+  private async finalizeJobIfDoneByTask(taskId: string) {
+    // 1️⃣ get jobId from task
+    const task = await this.prisma.scrapeTask.findUnique({
+      where: { id: taskId },
+      select: { jobId: true },
+    });
+
+    if (!task) return;
+
+    // 2️⃣ fetch all task statuses for job
+    const tasks = await this.prisma.scrapeTask.findMany({
+      where: { jobId: task.jobId },
+      select: { status: true },
+    });
+
+    // 3️⃣ check completion
+    const allFinished = tasks.every(
+      t => t.status === 'SUCCESS' || t.status === 'FAILED',
+    );
+
+    if (!allFinished) return;
+
+    const hasSuccess = tasks.some(t => t.status === 'SUCCESS');
+
+    // 4️⃣ finalize job
+    await this.prisma.scrapeJob.update({
+      where: { id: task.jobId },
+      data: {
+        status: hasSuccess ? 'SUCCESS' : 'FAILED',
+        finishedAt: new Date(),
+      },
+    });
+
+    logInfo('SCRAPE_JOB', 'Job finalized', {
+      jobId: task.jobId,
+      status: hasSuccess ? 'SUCCESS' : 'FAILED',
     });
   }
 
@@ -306,6 +358,8 @@ export class ScrapeService {
     } finally {
       // 🔥 SINGLE TERMINAL STATE WRITE (ISSUE 5 FIXED)
       await this.finishTask(taskId, success, error)
+      // 🔥 ADD THIS LINE
+      await this.finalizeJobIfDoneByTask(taskId);
     }
   }
 
