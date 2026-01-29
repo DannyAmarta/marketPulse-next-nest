@@ -25,7 +25,9 @@ model User {
   sessions      Session[]
   subscriptions Subscription[]
   
+  stripeCustomerId String? @unique   // 🔥 ADD THIS
   payments       Payment[]
+  alertRules     AlertRule[]
 
   @@schema("auth")
 }
@@ -51,6 +53,9 @@ model Plan {
   features  Json
   createdAt DateTime @default(now())
 
+  // 🔥 REQUIRED FOR STRIPE
+  stripePriceId   String   @unique
+  
   subscriptions Subscription[]
 
   @@schema("auth")
@@ -76,7 +81,7 @@ model Payment {
   id            String   @id @default(uuid())
   userId        String
   subscriptionId String?
-  stripeSessionId String
+  stripeSessionId String @unique
   stripePaymentIntent String?
   amount        Float
   currency      String
@@ -257,9 +262,14 @@ model ScrapeTask {
   startedAt  DateTime?
   finishedAt DateTime?
 
+  // 🔥 GAP 2 FIELDS (MANDATORY)
+  workerId   String?
+  lockedAt   DateTime?
+
   job        ScrapeJob    @relation(fields: [jobId], references: [id])
   rawPayload RawPayload?
 
+  @@index([status, lockedAt])
   @@schema("scrape")
 }
 
@@ -321,6 +331,7 @@ model AlertRule {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
 
+  user User @relation(fields: [userId], references: [id]) 
   events AlertEvent[]
 
   @@schema("analytic")
@@ -369,6 +380,15 @@ model ProductLatestPrice {
   updatedAt         DateTime
 
   @@index([price])
+  @@schema("analytic")
+}
+
+model RateLimitLog {
+  id        String   @id @default(uuid())
+  key       String
+  createdAt DateTime @default(now())
+
+  @@index([key, createdAt])
   @@schema("analytic")
 }
 

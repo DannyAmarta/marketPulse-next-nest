@@ -11,7 +11,42 @@ export class StripeWebhookController {
         private config: ConfigService,
     ){}
 
-    private async handleCheckoutCompleted()
+    // 🔥 PAYMENT SUCCESS HANDLER
+    private async handleCheckoutCompleted(session: any){
+        const userId = session.metadata.userId;
+        const planId = session.metadata.planId;
+
+        // mark payment success
+        const payment = await this.prisma.payment.update({
+            where:{stripeSessionId: session.id},
+            data:{
+                status: 'SUCCEEDED',
+                stripePaymentIntent: session.payment_intent
+            }
+        })
+
+        // EXPIRE OLD SUBSCRIPTIONS
+        await this.prisma.subscription.updateMany({
+            where:{
+                userId,
+                status: 'ACTIVE'
+            },
+            data:{
+                status: 'EXPIRED',
+                endsAt: new Date()
+            }
+        })
+
+        // CREATE NEW ACTIVE SUBSCRIPTION
+        await this.prisma.subscription.create({
+            data:{
+                userId,
+                planId,
+                status: 'ACTIVE',
+                startedAt: new Date()
+            }
+        })
+    }
 
     @Post('webhook')
     async handleWebhook(

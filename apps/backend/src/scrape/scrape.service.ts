@@ -6,6 +6,8 @@ import { MappingService } from 'src/mapping/mapping.service';
 import { PriceService } from '../analytic/services/price.service';
 import { AlertEngineService } from 'src/analytic/services/alert-engine.service';
 import { logError, logInfo } from 'src/common/logger';
+import { parsePayload, scrapeUrl, sleep } from 'src/common/utils';
+import { RateLimitService } from '../common/rate-limit.service';
 
 @Injectable()
 export class ScrapeService {
@@ -13,10 +15,16 @@ export class ScrapeService {
     private prisma: PrismaService,
     private readonly mappingService: MappingService,
     private readonly priceService: PriceService,
-    private readonly alertEngineService: AlertEngineService
+    private readonly alertEngineService: AlertEngineService,
+    private readonly rateLimitService: RateLimitService
   ) {}
 
-  async createJob(retailerId: string, urls: string[]){
+  async createJob(retailerId: string, urls: string[], userId){
+    await this.rateLimitService.check(
+      `scrape:job:${userId}`,
+      10,                 // 10 jobs
+      60 * 60 * 1000      // per hour
+    )
     const job = await this.prisma.scrapeJob.create({
       data:{
         retailerId,
@@ -76,11 +84,44 @@ export class ScrapeService {
         data:{
           status: ok? 'SUCCESS' : 'FAILED',
           error,
-          finishedAt: new Date()
+          finishedAt: new Date(),
+
+
+          lockedAt: null,
+          workerId: null, 
         }
     })
   }
   
+  // private async ensureRetailerProduct(params: {
+  //   retailerId: string;
+  //   externalId: string;
+  //   title: string;
+  //   url: string;
+  //   sku?: string;
+  // }) {
+  //   // try find existing
+  //   const existing = await this.prisma.retailerProduct.findFirst({
+  //     where: {
+  //       retailerId: params.retailerId,
+  //       externalId: params.externalId,
+  //     },
+  //   });
+
+  //   if (existing) return existing;
+
+  //   // create new retailer product
+  //   return this.prisma.retailerProduct.create({
+  //     data: {
+  //       retailerId: params.retailerId,
+  //       externalId: params.externalId,
+  //       title: params.title,
+  //       url: params.url,
+  //       sku: params.sku
+  //     },
+  //   });
+  // }
+
   private async ensureRetailerProduct(params: {
     retailerId: string;
     externalId: string;
@@ -88,27 +129,28 @@ export class ScrapeService {
     url: string;
     sku?: string;
   }) {
-    // try find existing
-    const existing = await this.prisma.retailerProduct.findFirst({
+    return this.prisma.retailerProduct.upsert({
       where: {
-        retailerId: params.retailerId,
-        externalId: params.externalId,
+        retailerId_externalId: {
+          retailerId: params.retailerId,
+          externalId: params.externalId,
+        },
       },
-    });
-
-    if (existing) return existing;
-
-    // create new retailer product
-    return this.prisma.retailerProduct.create({
-      data: {
+      update: {
+        title: params.title,
+        url: params.url,
+        sku: params.sku,
+      },
+      create: {
         retailerId: params.retailerId,
         externalId: params.externalId,
         title: params.title,
         url: params.url,
-        sku: params.sku
+        sku: params.sku,
       },
     });
   }
+
 
   async processParsedResult(
     taskId: string,
@@ -120,9 +162,13 @@ export class ScrapeService {
     url: string,
     sku?: string
   ){
+    let success = false;
+    let error: string | undefined;
+    let result: any = { mapped: false };
+
     try {
       // 1️⃣ mark task RUNNING (safety)
-      await this.startTask(taskId);
+      // await this.startTask(taskId);
 
       // 2️⃣ ensure retailer product exists
       const retailerProduct = await this.ensureRetailerProduct({
@@ -141,9 +187,29 @@ export class ScrapeService {
       if (!raw) throw new Error('Raw payload missing');
 
       // 3️⃣ save parsed payload
-      const parsed = await this.prisma.parsedPayload.create({
-        data: {
-          rawId: raw.id, // or raw.id if you track raw separately
+      // const parsed = await this.prisma.parsedPayload.create({
+      //   data: {
+      //     rawId: raw.id, // or raw.id if you track raw separately
+      //     title,
+      //     price,
+      //     inStock,
+      //     url,
+      //   },
+      // });
+
+      // 3️⃣ save parsed payload (idempotent)
+      await this.prisma.parsedPayload.upsert({
+        where: {
+          rawId: raw.id,
+        },
+        update: {
+          title,
+          price,
+          inStock,
+          url,
+        },
+        create: {
+          rawId: raw.id,
           title,
           price,
           inStock,
@@ -174,15 +240,19 @@ export class ScrapeService {
           title,
         });
 
-        await this.finishTask(taskId, true);
-        return { mapped: false };
+        // await this.finishTask(taskId, true);
+        // return { mapped: false };
+
+        success = true; // pipeline is still SUCCESS
+        result = { mapped: false };
+        return result;
       }
 
-      logInfo('MAPPING', 'Mapped successfully', {
-        retailerProductId: retailerProduct.id,
-        productId: mapping.productId,
-        confidence: mapping.confidence,
-      });
+      // logInfo('MAPPING', 'Mapped successfully', {
+      //   retailerProductId: retailerProduct.id,
+      //   productId: mapping.productId,
+      //   confidence: mapping.confidence,
+      // });
 
       // 5️⃣ INGEST PRICE INTO ANALYTICS
       const pricePoint = await this.priceService.ingestPrice({
@@ -192,37 +262,134 @@ export class ScrapeService {
         inStock,
     });
 
-      logInfo('PRICE', 'Price ingested', {
-        productId: mapping.productId,
-        price,
-      });
+      // logInfo('PRICE', 'Price ingested', {
+      //   productId: mapping.productId,
+      //   price,
+      // });
 
       // 6️⃣ TRIGGER ALERT ENGINE (ASYNC SAFE)
       await this.alertEngineService.evaluate(mapping.productId, price);
 
       // 7️⃣ FINISH TASK SUCCESS
-      await this.finishTask(taskId, true);
+      // await this.finishTask(taskId, true);
 
-      return{
+      // return{
+      //   mapped: true,
+      //   productId: mapping.productId,
+      //   pricePointId: pricePoint.id,
+      // };
+      success = true;
+      result = {
         mapped: true,
         productId: mapping.productId,
         pricePointId: pricePoint.id,
       };
+
+      return result;
     } catch (err) {
+      error = err.message;
       // 🔥 ISOLATE FAILURE — SCRAPE MUST NEVER CRASH PIPELINE
       logError('SCRAPE_PIPELINE', 'Pipeline failed', {
         taskId,
-        error: err.message,
+        // error: err.message,
+        error
       });
 
-      await this.finishTask(taskId, false, err.message);
+      // await this.finishTask(taskId, false, err.message);
 
       // IMPORTANT: do NOT throw — worker continues
       return {
         mapped: false,
-        error: err.message,
+        // error: err.message,
+        error
       };
+    } finally {
+      // 🔥 SINGLE TERMINAL STATE WRITE (ISSUE 5 FIXED)
+      await this.finishTask(taskId, success, error)
     }
   }
 
+  async claimTask(workerId: string){
+    const now = new Date();
+    const leaseExpiry = new Date(Date.now() - 5 * 60 * 1000); //5 menit
+
+    // 1️⃣ find claimable task
+    const task = await this.prisma.scrapeTask.findFirst({
+      where:{
+        status: 'PENDING',
+        OR:[
+          {lockedAt: null},
+          {lockedAt: {lt: leaseExpiry}}
+        ]
+      },
+      orderBy:{
+        id: 'asc'
+      }
+    })
+
+    if(!task) return null;
+
+  // 2️⃣ atomically claim it
+  //     Why updateMany instead of update?
+  // Because:
+  // updateMany returns count
+  // ensures atomic lock acquisition
+
+    // prevents race where two workers update same row
+    return await this.prisma.scrapeTask.updateMany({
+      where:{
+        id: task.id,
+        OR:[
+          {lockedAt: null},
+          {lockedAt: {lt: leaseExpiry}},
+        ]
+      },
+      data:{
+        status: 'RUNNING',
+        workerId,
+        lockedAt: now,
+        startedAt: now,
+      }
+    }).then(res => (res.count === 1 ? task : null))
+  }
+
+  async workerLoop(workerId: string){
+    while(true){
+      const task = await this.claimTask(workerId);
+
+      if(!task){
+        await sleep(2000);//idle backoff
+        continue;
+      }
+
+      try{
+        // scrape HTML
+        const payload = await scrapeUrl(task.url);
+
+        // save raw
+        await this.saveRaw(task.id, payload);
+
+        //parse
+        const parsed = await parsePayload(payload)
+
+        // 🔥 your existing pipeline
+        await this.processParsedResult(
+          task.id,
+          parsed.retailerId,
+          parsed.externalId,
+          parsed.title,
+          parsed.price,
+          parsed.inStock,
+          parsed.url,
+          parsed.sku,
+        )
+      } catch (err:any) {
+        // await this.finishTask(task.id, false, err.message)
+        logError('WORKER', 'Worker execution failed', {
+          taskId: task.id,
+          error: err.message,
+        });
+      }
+    }
+  }
 }

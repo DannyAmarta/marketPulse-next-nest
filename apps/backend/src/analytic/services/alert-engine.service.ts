@@ -1,11 +1,34 @@
 import { Injectable } from "@nestjs/common";
+import { RateLimitService } from "src/common/rate-limit.service";
 import { PrismaService } from "src/prisma/prisma.service";
 
 @Injectable()
 export class AlertEngineService{
-    constructor(private prisma: PrismaService) {}
+    constructor(
+        private prisma: PrismaService,
+        private readonly rateLimitService: RateLimitService
+
+    ) {}
+
+    private isConditionMet(rule: any, price: number): boolean {
+        if (rule.condition === 'PRICE_BELOW') {
+            return price < rule.threshold;
+        }
+
+        if (rule.condition === 'PRICE_ABOVE') {
+            return price > rule.threshold;
+        }
+
+        return false;
+    }
 
     async evaluate(productId: string, price: number){
+        await this.rateLimitService.check(
+            `scrape:evaluate`,
+            500,
+            60 * 60 * 1000
+        );
+
         const rules = await this.prisma.alertRule.findMany({
             where:{
                 productId,
@@ -31,7 +54,23 @@ export class AlertEngineService{
                 orderBy:{triggeredAt: 'desc'}
             })
             
-            if(last && Date.now() - last.triggeredAt.getTime() < 60 * 80 * 1000){
+            // if(last && Date.now() - last.triggeredAt.getTime() < 60 * 80 * 1000){
+            //     continue;
+            // }
+
+            const previouslyTriggered = last
+                ? this.isConditionMet(rule, last.price)
+                : false;
+
+            if (previouslyTriggered) {
+                continue;
+            }
+
+            // optional cooldown
+            if (
+                last &&
+                Date.now() - last.triggeredAt.getTime() < 60 * 80 * 1000
+            ) {
                 continue;
             }
 
