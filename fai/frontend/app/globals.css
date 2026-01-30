@@ -1,0 +1,580 @@
+@import "tailwindcss";
+
+:root {
+  /* Default to dark theme for the app */
+  --background: #020617;
+  --foreground: #eaeaea;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+/* Simple motion presets */
+
+@keyframes mp-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mp-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mp-pulse-border {
+  0% {
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.4);
+  }
+  100% {
+    box-shadow: 0 0 0 12px rgba(52, 211, 153, 0);
+  }
+}
+
+@keyframes mp-gradient-sheen {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 100% 50%;
+  }
+}
+
+.mp-fade-up {
+  animation: mp-fade-up 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.mp-fade-up-delayed {
+  animation: mp-fade-up 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
+}
+
+.mp-fade-up-slow {
+  animation: mp-fade-up 520ms cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.mp-fade-in {
+  animation: mp-fade-in 340ms ease-out both;
+}
+
+.mp-pulse {
+  animation: mp-pulse-border 1800ms ease-out infinite;
+}
+
+.mp-gradient-sheen {
+  background-size: 220% 220%;
+  animation: mp-gradient-sheen 2600ms linear infinite;
+}
+
+@keyframes mp-skeleton-sheen {
+  0% {
+    background-position: -40% 0;
+  }
+  100% {
+    background-position: 140% 0;
+  }
+}
+
+.mp-skeleton {
+  position: relative;
+  overflow: hidden;
+}
+
+.mp-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(
+    90deg,
+    rgba(39, 39, 42, 0) 0%,
+    rgba(63, 63, 70, 0.8) 40%,
+    rgba(39, 39, 42, 0) 80%
+  );
+  background-size: 200% 100%;
+  animation: mp-skeleton-sheen 1400ms ease-in-out infinite;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Gradient waterfall effect (vertical flowing gradient) */
+@keyframes mp-waterfall {
+  0% {
+    background-position: 0% 0%;
+  }
+  100% {
+    background-position: 0% 100%;
+  }
+}
+
+.gradient-waterfall {
+  background-image: linear-gradient(
+    180deg,
+    #06b6d4 0%,
+    #22c55e 25%,
+    #a78bfa 50%,
+    #f472b6 75%,
+    #06b6d4 100%
+  );
+  background-size: 100% 300%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: mp-waterfall 2.8s linear infinite;
+  display: inline-block;
+  will-change: background-position;
+}
+
+.gradient-waterfall-sheen {
+  background-image: linear-gradient(
+    90deg,
+    rgba(255,255,255,0.06) 0%,
+    rgba(255,255,255,0.18) 50%,
+    rgba(255,255,255,0.06) 100%
+  );
+  background-size: 200% 100%;
+  animation: mp-gradient-sheen 2200ms linear infinite;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+}
+
+/* Huly-like signature light beam and glow */
+@keyframes mp-beam-pulse {
+  0% {
+    opacity: 0.75;
+    transform: scaleY(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleY(1.02);
+  }
+  100% {
+    opacity: 0.75;
+    transform: scaleY(0.98);
+  }
+}
+
+.huly-wrap {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: radial-gradient(1200px 300px at 10% 20%, rgba(6,182,212,0.06), transparent 8%),
+              radial-gradient(900px 260px at 90% 30%, rgba(167,139,250,0.06), transparent 8%),
+              linear-gradient(180deg, rgba(2,6,23,0.85), rgba(3,7,26,0.82));
+}
+
+.huly-beam {
+  position: relative;
+  height: 260px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-image: radial-gradient(600px 80px at 50% 10%, rgba(255,255,255,0.03), transparent 20%);
+}
+
+.huly-beam::before {
+  /* vertical core beam */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -20%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 160%;
+  /* brighter, more saturated core with less blur */
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.98) 0%,
+    rgba(6,182,212,0.95) 30%,
+    rgba(167,139,250,0.85) 55%,
+    rgba(244,114,182,0.55) 75%,
+    rgba(6,182,212,0.15) 90%,
+    transparent 100%
+  );
+  filter: blur(8px);
+  border-radius: 16px;
+  mix-blend-mode: screen;
+  box-shadow:
+    0 20px 120px rgba(6,182,212,0.35),
+    0 10px 60px rgba(167,139,250,0.18),
+    0 6px 28px rgba(244,114,182,0.12);
+  animation: mp-beam-pulse 1800ms ease-in-out infinite;
+}
+
+.huly-beam::after {
+  /* base horizontal glow */
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  width: 88%;
+  height: 36%;
+  background: radial-gradient(600px 120px at 50% 0%, rgba(6,182,212,0.12), rgba(167,139,250,0.08) 35%, rgba(244,114,182,0.03) 60%, transparent 100%);
+  filter: blur(28px);
+  border-radius: 10px;
+  mix-blend-mode: screen;
+}
+
+/* Very bright vertical ignite strip slightly offset for crispness */
+@keyframes mp-ignite-flicker {
+  0% { opacity: 0.9; transform: scaleY(1); filter: blur(2px); }
+  50% { opacity: 1; transform: scaleY(1.03); filter: blur(1px); }
+  100% { opacity: 0.9; transform: scaleY(1); filter: blur(2px); }
+}
+
+.huly-ignite {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  transform: translateX(-50%);
+  width: 8px;
+  height: 150%;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff, #bdefff 25%, #7ef0c7 55%, #f9a3e1 85%, transparent 100%);
+  box-shadow:
+    0 30px 120px rgba(34,206,255,0.45),
+    0 14px 60px rgba(126,230,199,0.25),
+    0 6px 24px rgba(249,163,225,0.12);
+  mix-blend-mode: screen;
+  filter: blur(1px);
+  animation: mp-ignite-flicker 1100ms linear infinite;
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* Full-page global beam background */
+.global-beam {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+
+.global-beam .core {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  transform: translateX(-50%);
+  width: 36px;
+  height: 140vh;
+  border-radius: 12px;
+  background: linear-gradient(
+    180deg,
+    rgba(255,255,255,1) 0%,
+    rgba(6,182,212,0.98) 22%,
+    rgba(167,139,250,0.95) 48%,
+    rgba(244,114,182,0.9) 74%,
+    rgba(6,182,212,0.6) 92%,
+    transparent 100%
+  );
+  box-shadow:
+    0 240px 520px rgba(34,206,255,0.55),
+    0 120px 260px rgba(126,230,199,0.32),
+    0 60px 120px rgba(249,163,225,0.18);
+  mix-blend-mode: screen;
+  filter: blur(0px);
+  opacity: 1;
+  animation: mp-ignite-flicker 900ms linear infinite;
+  position: relative;
+  overflow: visible;
+}
+
+.global-beam .base {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(1200px 400px at 10% 10%, rgba(2,6,23,0.95), rgba(3,7,26,0.92) 20%, rgba(3,7,26,0.86) 40%, rgba(2,6,23,0.9));
+}
+
+.global-beam .core-accents {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 6px;
+  height: 120vh;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #ffffff, #bdefff 20%, #7ef0c7 45%, #f9a3e1 75%, transparent 100%);
+  box-shadow: 0 60px 220px rgba(34,206,255,0.55);
+  mix-blend-mode: screen;
+  filter: blur(0px);
+  opacity: 1;
+}
+
+.global-beam .horizon-glow {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  width: 120%;
+  height: 30%;
+  background: radial-gradient(800px 140px at 50% 0%, rgba(6,182,212,0.16), rgba(167,139,250,0.08) 35%, rgba(244,114,182,0.04) 60%, transparent 100%);
+  filter: blur(18px);
+  mix-blend-mode: screen;
+}
+
+/* Single-beam internal flowing waterfall and sheen */
+.global-beam .core::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -30%;
+  transform: translateX(-50%);
+  width: 140%;
+  height: 180vh;
+  border-radius: 20px;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255,255,255,0.02) 0%,
+    rgba(34,206,255,0.06) 10%,
+    rgba(126,230,199,0.04) 30%,
+    rgba(167,139,250,0.06) 50%,
+    rgba(244,114,182,0.03) 70%,
+    rgba(2,6,23,0.0) 100%
+  );
+  mix-blend-mode: screen;
+  filter: blur(18px);
+  opacity: 0.85;
+  background-size: 100% 300%;
+  animation: mp-waterfall 2600ms linear infinite;
+  pointer-events: none;
+  z-index: 8;
+}
+
+.global-beam .core::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  transform: translateX(-50%);
+  width: 14px;
+  height: 140vh;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff, rgba(255,255,255,0.9) 20%, rgba(34,206,255,0.9) 40%, rgba(167,139,250,0.85) 60%, rgba(244,114,182,0.6) 80%, rgba(6,182,212,0.2) 95%, transparent 100%);
+  box-shadow: 0 260px 480px rgba(34,206,255,0.6), 0 120px 260px rgba(167,139,250,0.24);
+  mix-blend-mode: screen;
+  filter: blur(2px);
+  opacity: 1;
+  z-index: 10;
+  pointer-events: none;
+  animation: mp-ignite-flicker 900ms linear infinite;
+}
+
+/* subtle drifting particle noise across beam */
+.global-beam .dust {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translateX(-50%);
+  width: 420px;
+  height: 120vh;
+  background-image:
+    radial-gradient(rgba(255,255,255,0.06) 0.5px, transparent 0.6px),
+    radial-gradient(rgba(255,255,255,0.03) 0.5px, transparent 0.6px);
+  background-size: 6px 6px, 14px 14px;
+  opacity: 0.06;
+  mix-blend-mode: screen;
+  filter: blur(6px);
+  animation: mp-waterfall 4200ms linear infinite reverse;
+  pointer-events: none;
+  z-index: 7;
+}
+
+/* RGB shifting overlay for a richer colorful beam */
+@keyframes mp-rgb-shift {
+  0% {
+    background-position: 50% 0%;
+    filter: hue-rotate(0deg) saturate(1);
+    opacity: 0.9;
+  }
+  50% {
+    background-position: 50% 50%;
+    filter: hue-rotate(60deg) saturate(1.2);
+    opacity: 1;
+  }
+  100% {
+    background-position: 50% 100%;
+    filter: hue-rotate(120deg) saturate(1);
+    opacity: 0.9;
+  }
+}
+
+.global-beam .rgb {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  transform: translateX(-50%);
+  width: 48px;
+  height: 140vh;
+  border-radius: 12px;
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 1) 0%,
+    rgba(6, 182, 212, 0.95) 18%,
+    rgba(99, 102, 241, 0.85) 36%,
+    rgba(236, 72, 153, 0.8) 56%,
+    rgba(34, 197, 94, 0.6) 76%,
+    rgba(255,255,255,0) 100%
+  );
+  background-size: 100% 300%;
+  mix-blend-mode: screen;
+  filter: blur(1px) contrast(1.1);
+  animation: mp-rgb-shift 3.2s linear infinite;
+  z-index: 11;
+  pointer-events: none;
+}
+
+/* Waterfall strips inside the beam */
+.core-strips {
+  position: absolute;
+  left: 50%;
+  top: -10%;
+  transform: translateX(-50%);
+  width: 240px;
+  height: 140vh;
+  pointer-events: none;
+  z-index: 11;
+  display: block;
+}
+
+.core-strips .strip {
+  position: absolute;
+  top: 0;
+  height: 140vh;
+  border-radius: 8px;
+  mix-blend-mode: screen;
+  filter: blur(6px);
+  opacity: 0.9;
+  background-size: 100% 300%;
+  background-repeat: no-repeat;
+  animation-name: mp-waterfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.core-strips .strip.s1 {
+  left: 10%;
+  width: 16px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.95), rgba(34,206,255,0.95) 30%, rgba(126,230,199,0.6) 55%, rgba(167,139,250,0.4) 80%, transparent 100%);
+  animation-duration: 3200ms;
+}
+.core-strips .strip.s2 {
+  left: 28%;
+  width: 10px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.85), rgba(6,182,212,0.9) 30%, rgba(167,139,250,0.6) 60%, transparent 100%);
+  animation-duration: 2600ms;
+  opacity: 0.8;
+  filter: blur(4px);
+}
+.core-strips .strip.s3 {
+  left: 46%;
+  width: 28px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,1), rgba(34,206,255,0.98) 18%, rgba(167,139,250,0.85) 48%, rgba(244,114,182,0.9) 76%, transparent 100%);
+  animation-duration: 3000ms;
+  filter: blur(2px);
+}
+.core-strips .strip.s4 {
+  left: 68%;
+  width: 12px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.8), rgba(6,182,212,0.86) 36%, rgba(126,230,199,0.5) 66%, transparent 100%);
+  animation-duration: 2800ms;
+  opacity: 0.75;
+  filter: blur(5px);
+}
+.core-strips .strip.s5 {
+  left: 86%;
+  width: 8px;
+  background-image: linear-gradient(180deg, rgba(255,255,255,0.7), rgba(167,139,250,0.7) 30%, rgba(244,114,182,0.5) 60%, transparent 100%);
+  animation-duration: 3500ms;
+  opacity: 0.6;
+  filter: blur(6px);
+}
+
+.huly-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+  border: 1px solid rgba(255,255,255,0.06);
+  color: #fffbf7;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  box-shadow: 0 8px 28px rgba(6,182,212,0.08), 0 2px 8px rgba(167,139,250,0.04);
+}
+
+.huly-panel {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 980px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.04);
+  background: linear-gradient(180deg, rgba(3,7,26,0.6), rgba(2,6,23,0.5));
+  box-shadow: 0 10px 50px rgba(2,6,23,0.6);
+}
+
+.huly-panel .mock-ui {
+  display: flex;
+  gap: 12px;
+  padding: 14px;
+  align-items: stretch;
+}
+
+.huly-panel .mock-sidebar {
+  width: 72px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.huly-panel .mock-content {
+  flex: 1;
+  padding: 6px;
+}
+
+.huly-panel .pill {
+  height: 12px;
+  width: 48%;
+  background: rgba(255,255,255,0.04);
+  border-radius: 999px;
+}
+
+.huly-panel .row {
+  height: 12px;
+  background: rgba(255,255,255,0.03);
+  border-radius: 6px;
+  margin-top: 8px;
+}
